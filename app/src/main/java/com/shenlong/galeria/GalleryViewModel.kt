@@ -150,10 +150,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         prefs.hiddenAlbums = updated
     }
 
-    fun setThemeMode(v: ThemeMode) { themeMode = v; prefs.themeMode = v }
-    fun setColumns(v: Int) { columns = v; prefs.columns = v }
-    fun setAlbumColumns(v: Int) { albumColumns = v; prefs.albumColumns = v }
-    fun setSortField(v: SortField) { sortField = v; prefs.sortField = v }
-    fun setSortDescending(v: Boolean) { sortDescending = v; prefs.sortDescending = v }
-    fun setShowVideos(v: Boolean) { showVideos = v; prefs.showVideos = v }
+    fun updateThemeMode(v: ThemeMode) { themeMode = v; prefs.themeMode = v }
+    fun updateColumns(v: Int) { columns = v; prefs.columns = v }
+    fun updateAlbumColumns(v: Int) { albumColumns = v; prefs.albumColumns = v }
+    fun updateSortField(v: SortField) { sortField = v; prefs.sortField = v }
+    fun updateSortDescending(v: Boolean) { sortDescending = v; prefs.sortDescending = v }
+    fun updateShowVideos(v: Boolean) { showVideos = v; prefs.showVideos = v }
 }

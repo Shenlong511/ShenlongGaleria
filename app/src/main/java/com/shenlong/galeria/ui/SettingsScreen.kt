@@ -74,9 +74,9 @@ fun SettingsScreen(vm: GalleryViewModel, onBack: () -> Unit) {
         ) {
             // Tema
             SectionTitle(stringResource(R.string.theme))
-            RadioRow(stringResource(R.string.theme_system), vm.themeMode == ThemeMode.SYSTEM) { vm.setThemeMode(ThemeMode.SYSTEM) }
-            RadioRow(stringResource(R.string.theme_light), vm.themeMode == ThemeMode.LIGHT) { vm.setThemeMode(ThemeMode.LIGHT) }
-            RadioRow(stringResource(R.string.theme_dark), vm.themeMode == ThemeMode.DARK) { vm.setThemeMode(ThemeMode.DARK) }
+            RadioRow(stringResource(R.string.theme_system), vm.themeMode == ThemeMode.SYSTEM) { vm.updateThemeMode(ThemeMode.SYSTEM) }
+            RadioRow(stringResource(R.string.theme_light), vm.themeMode == ThemeMode.LIGHT) { vm.updateThemeMode(ThemeMode.LIGHT) }
+            RadioRow(stringResource(R.string.theme_dark), vm.themeMode == ThemeMode.DARK) { vm.updateThemeMode(ThemeMode.DARK) }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
             // Cuadrícula
@@ -86,7 +86,7 @@ fun SettingsScreen(vm: GalleryViewModel, onBack: () -> Unit) {
             )
             Slider(
                 value = vm.columns.toFloat(),
-                onValueChange = { vm.setColumns(it.roundToInt()) },
+                onValueChange = { vm.updateColumns(it.roundToInt()) },
                 valueRange = 2f..6f,
                 steps = 3,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -97,20 +97,20 @@ fun SettingsScreen(vm: GalleryViewModel, onBack: () -> Unit) {
             )
             Slider(
                 value = vm.albumColumns.toFloat(),
-                onValueChange = { vm.setAlbumColumns(it.roundToInt()) },
+                onValueChange = { vm.updateAlbumColumns(it.roundToInt()) },
                 valueRange = 1f..4f,
                 steps = 2,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            SwitchRow(stringResource(R.string.show_videos), vm.showVideos) { vm.setShowVideos(it) }
+            SwitchRow(stringResource(R.string.show_videos), vm.showVideos) { vm.updateShowVideos(it) }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
             // Orden
             SectionTitle(stringResource(R.string.sort_by))
-            RadioRow(stringResource(R.string.sort_date), vm.sortField == SortField.DATE) { vm.setSortField(SortField.DATE) }
-            RadioRow(stringResource(R.string.sort_name), vm.sortField == SortField.NAME) { vm.setSortField(SortField.NAME) }
-            RadioRow(stringResource(R.string.sort_size), vm.sortField == SortField.SIZE) { vm.setSortField(SortField.SIZE) }
-            SwitchRow(stringResource(R.string.sort_descending), vm.sortDescending) { vm.setSortDescending(it) }
+            RadioRow(stringResource(R.string.sort_date), vm.sortField == SortField.DATE) { vm.updateSortField(SortField.DATE) }
+            RadioRow(stringResource(R.string.sort_name), vm.sortField == SortField.NAME) { vm.updateSortField(SortField.NAME) }
+            RadioRow(stringResource(R.string.sort_size), vm.sortField == SortField.SIZE) { vm.updateSortField(SortField.SIZE) }
+            SwitchRow(stringResource(R.string.sort_descending), vm.sortDescending) { vm.updateSortDescending(it) }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
             // Álbumes ocultos

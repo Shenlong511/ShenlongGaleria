@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# NUNCA subas tu firma al repositorio
+keystore.properties
+*.jks
+*.keystore

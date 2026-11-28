@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -72,7 +73,7 @@ fun MediaGridScreen(
 
     BackHandler(enabled = selecting) { selected = emptySet() }
 
-    val delete = rememberDeleteAction(onDone = {
+    val delete = rememberDeleteOrTrash(onDone = {
         selected = emptySet()
         vm.refresh()
     })
@@ -103,7 +104,7 @@ fun MediaGridScreen(
                     },
                 )
             } else {
-                TopAppBar(
+                CenterAlignedTopAppBar(
                     title = title,
                     navigationIcon = {
                         if (onBack != null) {

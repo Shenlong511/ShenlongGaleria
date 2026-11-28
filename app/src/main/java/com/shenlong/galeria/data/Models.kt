@@ -5,6 +5,7 @@ import android.net.Uri
 /** Fuentes virtuales de navegación. Cualquier otro valor es el id de una carpeta (bucket). */
 const val SOURCE_ALL = "all"
 const val SOURCE_FAVORITES = "fav"
+const val SOURCE_TRASH = "trash"
 
 data class MediaFile(
     val id: Long,
@@ -20,6 +21,8 @@ data class MediaFile(
     val bucketId: Long,
     val bucketName: String,
     val path: String?,
+    val trashed: Boolean = false,
+    val expiresMs: Long = 0L, // cuándo se borra solo de la papelera
 ) {
     /** Identificador estable (se usa para favoritos y selección). */
     val key: String = when {
@@ -30,6 +33,10 @@ data class MediaFile(
 
     /** true si viene de "Abrir con..." y no de la biblioteca de MediaStore. */
     val isExternal: Boolean get() = id < 0
+
+    /** Uri para mostrar/reproducir. Los elementos de la papelera necesitan un parámetro extra. */
+    val viewUri: Uri
+        get() = if (trashed) uri.buildUpon().appendQueryParameter("includeTrashed", "1").build() else uri
 }
 
 data class Album(

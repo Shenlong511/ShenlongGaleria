@@ -2,6 +2,7 @@ package com.shenlong.galeria.ui
 
 import android.app.Activity
 import android.app.RecoverableSecurityException
+import android.app.WallpaperManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,30 +53,25 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shenlong.galeria.R
 import com.shenlong.galeria.data.MediaFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
 // ---- Marca ----------------------------------------------------------------------------------
 
-private const val TITLE_ASPECT = 1400f / 230f
+private const val TITLE_ASPECT = 1600f / 251f
 
-/** El título neón "SHENLONG GALERÍA" (siempre sobre fondo negro para que brille también en tema claro). */
+/** El título neón "SHENLONG GALERÍA" (PNG con transparencia, sin recuadro). */
 @Composable
 fun BrandTitle(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.title_shenlong),
-            contentDescription = stringResource(R.string.app_name),
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.height(24.dp).aspectRatio(TITLE_ASPECT),
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.title_shenlong),
+        contentDescription = stringResource(R.string.app_name),
+        contentScale = ContentScale.Fit,
+        modifier = modifier.height(42.dp).aspectRatio(TITLE_ASPECT),
+    )
 }
 
 @Composable
@@ -116,7 +113,7 @@ fun Thumb(
     val context = LocalContext.current
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         AsyncImage(
-            model = ImageRequest.Builder(context).data(file.uri).size(px).build(),
+            model = ImageRequest.Builder(context).data(file.viewUri).size(px).build(),
             contentDescription = file.name,
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
@@ -264,5 +261,74 @@ fun rememberDeleteAction(onDone: () -> Unit): (List<MediaFile>) -> Unit {
                 confirm = items
             }
         }
+    }
+}
+
+
+/**
+ * Mover a la papelera (trash = true) o restaurar (trash = false). Solo Android 11+.
+ * Usa el diálogo del sistema, que pide confirmación. [onDone] se llama al terminar.
+ */
+@Composable
+fun rememberTrashAction(onDone: () -> Unit): (List<MediaFile>, Boolean) -> Unit {
+    val context = LocalContext.current
+    val currentOnDone by rememberUpdatedState(onDone)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) currentOnDone()
+    }
+    return { items, trash ->
+        if (Build.VERSION.SDK_INT >= 30 && items.isNotEmpty()) {
+            val request = MediaStore.createTrashRequest(context.contentResolver, items.map { it.uri }, trash)
+            launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+        }
+    }
+}
+
+/** "Eliminar" normal: a la papelera en Android 11+; definitivo (con confirmación) en versiones anteriores. */
+@Composable
+fun rememberDeleteOrTrash(onDone: () -> Unit): (List<MediaFile>) -> Unit {
+    val trash = rememberTrashAction(onDone)
+    val delete = rememberDeleteAction(onDone)
+    return { items ->
+        if (Build.VERSION.SDK_INT >= 30) trash(items, true) else delete(items)
+    }
+}
+
+// ---- Fondo de pantalla ------------------------------------------------------------------------
+
+enum class WallpaperTarget { HOME, LOCK, BOTH }
+
+/** Establece la imagen como fondo de inicio, de bloqueo o ambos. Devuelve true si funcionó. */
+suspend fun setWallpaper(context: Context, uri: Uri, target: WallpaperTarget): Boolean =
+    withContext(Dispatchers.IO) {
+        try {
+            val manager = WallpaperManager.getInstance(context)
+            val flags = when (target) {
+                WallpaperTarget.HOME -> WallpaperManager.FLAG_SYSTEM
+                WallpaperTarget.LOCK -> WallpaperManager.FLAG_LOCK
+                WallpaperTarget.BOTH -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+            }
+            val stream = context.contentResolver.openInputStream(uri) ?: return@withContext false
+            stream.use { manager.setStream(it, null, true, flags) }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+fun toast(context: Context, resId: Int) {
+    Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+}
+
+/** Abre el editor del sistema ("Establecer como…") para recortar y elegir pantalla. */
+fun openSystemWallpaperEditor(context: Context, file: MediaFile) {
+    val intent = Intent(Intent.ACTION_ATTACH_DATA).apply {
+        setDataAndType(file.uri, file.mime)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(Intent.createChooser(intent, null))
+    } catch (e: Exception) {
+        toast(context, R.string.wallpaper_error)
     }
 }

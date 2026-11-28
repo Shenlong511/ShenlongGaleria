@@ -7,7 +7,7 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("shenlong_prefs", Context.MODE_PRIVATE)
 
     var themeMode: ThemeMode
-        get() = runCatching { ThemeMode.valueOf(sp.getString("theme", "") ?: "") }.getOrDefault(ThemeMode.SYSTEM)
+        get() = runCatching { ThemeMode.valueOf(sp.getString("theme", "") ?: "") }.getOrDefault(ThemeMode.DARK)
         set(v) = sp.edit().putString("theme", v.name).apply()
 
     var columns: Int

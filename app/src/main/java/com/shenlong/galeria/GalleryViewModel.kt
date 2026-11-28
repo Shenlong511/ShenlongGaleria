@@ -3,6 +3,7 @@ package com.shenlong.galeria
 import android.app.Application
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -19,6 +20,7 @@ import com.shenlong.galeria.data.MediaRepository
 import com.shenlong.galeria.data.Prefs
 import com.shenlong.galeria.data.SOURCE_ALL
 import com.shenlong.galeria.data.SOURCE_FAVORITES
+import com.shenlong.galeria.data.SOURCE_TRASH
 import com.shenlong.galeria.data.SortField
 import com.shenlong.galeria.data.ThemeMode
 import kotlinx.coroutines.Job
@@ -33,8 +35,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Estado observable por Compose --------------------------------------------------------
     var allMedia by mutableStateOf<List<MediaFile>>(emptyList())
         private set
+    var trashed by mutableStateOf<List<MediaFile>>(emptyList())
+        private set
     var loading by mutableStateOf(true)
         private set
+
+    /** La papelera del sistema existe desde Android 11 (API 30). */
+    val trashSupported: Boolean = Build.VERSION.SDK_INT >= 30
 
     var favorites by mutableStateOf(prefs.favorites)
         private set
@@ -105,6 +112,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
         loadJob = viewModelScope.launch {
             if (debounceMs > 0) delay(debounceMs)
             allMedia = repo.loadAll()
+            trashed = repo.loadTrashed()
             loading = false
         }
     }
@@ -115,6 +123,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun itemsFor(source: String): List<MediaFile> = when (source) {
         SOURCE_ALL -> media
         SOURCE_FAVORITES -> favoriteMedia
+        SOURCE_TRASH -> trashed
         else -> media.filter { it.bucketId.toString() == source }
     }
 

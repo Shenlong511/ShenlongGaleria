@@ -63,4 +63,36 @@
     <string name="hidden_none">No hay álbumes ocultos</string>
     <string name="about">Acerca de</string>
     <string name="version">Versión %1$s</string>
+
+    <!-- Papelera -->
+    <string name="trash_title">Papelera</string>
+    <string name="trash_info">Los elementos se eliminan definitivamente después de 30 días.</string>
+    <string name="trash_empty_text">La papelera está vacía</string>
+    <string name="trash_empty_action">Vaciar</string>
+    <string name="restore">Restaurar</string>
+    <string name="delete_forever">Eliminar definitivamente</string>
+    <string name="trash_days_left">%1$d d</string>
+
+    <!-- Opciones de video -->
+    <string name="video_options">Opciones de video</string>
+    <string name="video_size">Tamaño de la imagen</string>
+    <string name="rs_normal">Normal</string>
+    <string name="rs_fullscreen">Pantalla completa</string>
+    <string name="rs_fill">Rellenar</string>
+    <string name="rs_fit_width">Ajustar al ancho</string>
+    <string name="rs_fit_height">Ajustar al alto</string>
+    <string name="video_speed">Velocidad de reproducción</string>
+    <string name="video_loop">Repetir video</string>
+    <string name="video_mute">Silenciar</string>
+    <string name="video_landscape">Pantalla horizontal</string>
+    <string name="more_options">Más opciones</string>
+
+    <!-- Fondo de pantalla -->
+    <string name="wallpaper">Establecer como fondo</string>
+    <string name="wallpaper_home">Pantalla de inicio</string>
+    <string name="wallpaper_lock">Pantalla de bloqueo</string>
+    <string name="wallpaper_both">Inicio y bloqueo</string>
+    <string name="wallpaper_system">Ajustar y recortar…</string>
+    <string name="wallpaper_done">Fondo de pantalla actualizado</string>
+    <string name="wallpaper_error">No se pudo establecer el fondo</string>
 </resources>

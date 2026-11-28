@@ -1,8 +1,10 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.shenlong.galeria.ui
 
+import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +17,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -30,11 +39,18 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +62,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +81,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -71,6 +91,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -79,6 +100,7 @@ import com.shenlong.galeria.GalleryViewModel
 import com.shenlong.galeria.R
 import com.shenlong.galeria.data.MediaFile
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val SLIDESHOW_DELAY_MS = 3000L
 
@@ -110,11 +132,21 @@ fun ViewerScreen(
     var slideshow by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var zoomed by remember { mutableStateOf(false) }
+    var videoOptions by remember { mutableStateOf(false) }
+    var wallpaperDialog by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    // Opciones de video (0 = normal, 4 = pantalla completa/zoom, 3 = rellenar/estirar, 1 = ancho, 2 = alto)
+    var resizeMode by rememberSaveable { mutableIntStateOf(0) }
+    var speed by rememberSaveable { mutableFloatStateOf(1f) }
+    var loop by rememberSaveable { mutableStateOf(false) }
+    var muted by rememberSaveable { mutableStateOf(false) }
+    var landscape by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val current = items[pagerState.currentPage.coerceIn(0, items.lastIndex)]
     val isFavorite = current.key in vm.favorites
 
-    val delete = rememberDeleteAction(onDone = { vm.refresh() })
+    val delete = rememberDeleteOrTrash(onDone = { vm.refresh() })
 
     // Barras del sistema: iconos claros sobre fondo negro y modo inmersivo al ocultar la interfaz.
     val controller: WindowInsetsControllerCompat? = remember(view) {
@@ -132,6 +164,17 @@ fun ViewerScreen(
     LaunchedEffect(barsVisible, controller) {
         if (barsVisible) controller?.show(WindowInsetsCompat.Type.systemBars())
         else controller?.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    // Girar pantalla (para videos horizontales)
+    val activity = remember(context) { context.findActivity() }
+    LaunchedEffect(landscape) {
+        activity?.requestedOrientation =
+            if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    DisposableEffect(Unit) {
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
     // Presentación automática (da la vuelta al llegar al final).
@@ -156,15 +199,15 @@ fun ViewerScreen(
                     VideoPage(
                         item = item,
                         isCurrent = page == pagerState.currentPage,
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .padding(top = 56.dp)
-                            .navigationBarsPadding()
-                            .padding(bottom = 64.dp),
+                        resizeMode = resizeMode,
+                        speed = speed,
+                        loop = loop,
+                        muted = muted,
+                        onControllerVisibility = { barsVisible = it },
                     )
                 } else {
                     ZoomableImage(
-                        uri = item.uri,
+                        uri = item.viewUri,
                         onTap = { barsVisible = !barsVisible },
                         onZoomChange = { zoomed = it },
                     )
@@ -198,6 +241,39 @@ fun ViewerScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (current.isVideo) {
+                    IconButton(onClick = { videoOptions = true }) {
+                        Icon(Icons.Filled.Tune, stringResource(R.string.video_options), tint = Color.White)
+                    }
+                    IconButton(onClick = { shareMedia(context, listOf(current)) }) {
+                        Icon(Icons.Filled.Share, stringResource(R.string.share), tint = Color.White)
+                    }
+                    Box {
+                        IconButton(onClick = { moreMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = Color.White)
+                        }
+                        DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                            if (canModify) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(stringResource(if (isFavorite) R.string.favorite_remove else R.string.favorite_add))
+                                    },
+                                    onClick = { moreMenu = false; vm.toggleFavorites(listOf(current)) },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.info)) },
+                                onClick = { moreMenu = false; showInfo = true },
+                            )
+                            if (canModify) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete)) },
+                                    onClick = { moreMenu = false; delete(listOf(current)) },
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
                     stringResource(R.string.page_counter, pagerState.currentPage + 1, items.size),
                     color = Color.White.copy(alpha = 0.8f),
@@ -209,7 +285,7 @@ fun ViewerScreen(
 
         // ---- Barra inferior ----
         AnimatedVisibility(
-            visible = barsVisible,
+            visible = barsVisible && !current.isVideo,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -247,6 +323,11 @@ fun ViewerScreen(
                         )
                     }
                 }
+                if (!current.isVideo && !current.trashed) {
+                    IconButton(onClick = { wallpaperDialog = true }) {
+                        Icon(Icons.Filled.Wallpaper, stringResource(R.string.wallpaper), tint = Color.White)
+                    }
+                }
                 IconButton(onClick = { showInfo = true }) {
                     Icon(Icons.Filled.Info, stringResource(R.string.info), tint = Color.White)
                 }
@@ -266,6 +347,34 @@ fun ViewerScreen(
 
     if (showInfo) {
         DetailsDialog(current, onDismiss = { showInfo = false })
+    }
+
+    if (videoOptions) {
+        VideoOptionsDialog(
+            resizeMode = resizeMode, onResize = { resizeMode = it },
+            speed = speed, onSpeed = { speed = it },
+            loop = loop, onLoop = { loop = it },
+            muted = muted, onMuted = { muted = it },
+            landscape = landscape, onLandscape = { landscape = it },
+            onDismiss = { videoOptions = false },
+        )
+    }
+
+    if (wallpaperDialog) {
+        WallpaperDialog(
+            onPick = { target ->
+                wallpaperDialog = false
+                scope.launch {
+                    val ok = setWallpaper(context, current.uri, target)
+                    toast(context, if (ok) R.string.wallpaper_done else R.string.wallpaper_error)
+                }
+            },
+            onSystem = {
+                wallpaperDialog = false
+                openSystemWallpaperEditor(context, current)
+            },
+            onDismiss = { wallpaperDialog = false },
+        )
     }
 }
 
@@ -349,13 +458,21 @@ private fun ZoomableImage(uri: Uri, onTap: () -> Unit, onZoomChange: (Boolean) -
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun VideoPage(item: MediaFile, isCurrent: Boolean, modifier: Modifier) {
+private fun VideoPage(
+    item: MediaFile,
+    isCurrent: Boolean,
+    resizeMode: Int,
+    speed: Float,
+    loop: Boolean,
+    muted: Boolean,
+    onControllerVisibility: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         if (isCurrent) {
             val player = remember(item.uri) {
                 ExoPlayer.Builder(context).build().apply {
-                    setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
+                    setMediaItem(androidx.media3.common.MediaItem.fromUri(item.viewUri))
                     prepare()
                     playWhenReady = false
                 }
@@ -363,21 +480,155 @@ private fun VideoPage(item: MediaFile, isCurrent: Boolean, modifier: Modifier) {
             DisposableEffect(player) { onDispose { player.release() } }
             LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player.pause() }
 
+            // Velocidad, repetir y silenciar
+            LaunchedEffect(player, speed, loop, muted) {
+                player.setPlaybackSpeed(speed)
+                player.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                player.volume = if (muted) 0f else 1f
+            }
+            LaunchedEffect(player) { onControllerVisibility(true) }
+
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
                         this.player = player
                         useController = true
+                        // Las barras de la app se muestran/ocultan junto con los controles del reproductor
+                        setControllerVisibilityListener(
+                            PlayerView.ControllerVisibilityListener { v -> onControllerVisibility(v == View.VISIBLE) },
+                        )
                     }
                 },
-                update = { it.player = player },
-                modifier = Modifier.fillMaxSize(),
+                update = {
+                    it.player = player
+                    it.resizeMode = resizeMode
+                },
+                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
             )
         } else {
             Thumb(item, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, px = 720)
             Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(64.dp))
         }
     }
+}
+
+@Composable
+private fun VideoOptionsDialog(
+    resizeMode: Int, onResize: (Int) -> Unit,
+    speed: Float, onSpeed: (Float) -> Unit,
+    loop: Boolean, onLoop: (Boolean) -> Unit,
+    muted: Boolean, onMuted: (Boolean) -> Unit,
+    landscape: Boolean, onLandscape: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // Modos de PlayerView: 0 = ajustar (normal), 4 = zoom (pantalla completa), 3 = estirar (rellenar)
+    val sizes = listOf(
+        R.string.rs_normal to 0,
+        R.string.rs_fullscreen to 4,
+        R.string.rs_fill to 3,
+        R.string.rs_fit_width to 1,
+        R.string.rs_fit_height to 2,
+    )
+    val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.video_options)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OptionLabel(stringResource(R.string.video_size))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    sizes.forEach { (label, mode) ->
+                        FilterChip(
+                            selected = resizeMode == mode,
+                            onClick = { onResize(mode) },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+
+                OptionLabel(stringResource(R.string.video_speed))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    speeds.forEach { v ->
+                        FilterChip(
+                            selected = speed == v,
+                            onClick = { onSpeed(v) },
+                            label = { Text(if (v == v.toInt().toFloat()) "${v.toInt()}x" else "${v}x") },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.padding(top = 8.dp))
+                SwitchOption(stringResource(R.string.video_loop), loop, onLoop)
+                SwitchOption(stringResource(R.string.video_mute), muted, onMuted)
+                SwitchOption(stringResource(R.string.video_landscape), landscape, onLandscape)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+@Composable
+private fun OptionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SwitchOption(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fondo de pantalla
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun WallpaperDialog(
+    onPick: (WallpaperTarget) -> Unit,
+    onSystem: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wallpaper)) },
+        text = {
+            Column {
+                TextButton(onClick = { onPick(WallpaperTarget.HOME) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wallpaper_home), Modifier.fillMaxWidth())
+                }
+                TextButton(onClick = { onPick(WallpaperTarget.LOCK) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wallpaper_lock), Modifier.fillMaxWidth())
+                }
+                TextButton(onClick = { onPick(WallpaperTarget.BOTH) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wallpaper_both), Modifier.fillMaxWidth())
+                }
+                TextButton(onClick = onSystem, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wallpaper_system), Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

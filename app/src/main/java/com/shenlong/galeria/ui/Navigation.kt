@@ -10,11 +10,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.shenlong.galeria.GalleryViewModel
 import com.shenlong.galeria.R
+import com.shenlong.galeria.data.SOURCE_TRASH
 import androidx.compose.material3.Text
 
 private object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val TRASH = "trash"
     const val COLLECTION = "collection/{src}"
     const val VIEWER = "viewer/{src}/{key}"
 
@@ -34,6 +36,7 @@ fun AppNavigation(vm: GalleryViewModel) {
                 onOpenAlbum = { nav.navigate(Routes.collection(it)) },
                 onOpenMedia = { src, key -> nav.navigate(Routes.viewer(src, key)) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onTrash = { nav.navigate(Routes.TRASH) },
             )
         }
 
@@ -63,13 +66,22 @@ fun AppNavigation(vm: GalleryViewModel) {
             val src = entry.arguments?.getString("src").orEmpty()
             val key = entry.arguments?.getString("key").orEmpty()
             // Se recalcula si cambia la biblioteca (p. ej. tras borrar), pero no al marcar favoritos.
-            val items = remember(src, vm.media) { vm.itemsFor(src) }
+            val inTrash = src == SOURCE_TRASH
+            val items = remember(src, vm.media, vm.trashed) { vm.itemsFor(src) }
             ViewerScreen(
                 vm = vm,
                 items = items,
                 startKey = key,
-                canModify = true,
+                canModify = !inTrash,
                 onBack = { nav.popBackStack() },
+            )
+        }
+
+        composable(Routes.TRASH) {
+            TrashScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+                onOpenMedia = { s, key -> nav.navigate(Routes.viewer(s, key)) },
             )
         }
 

@@ -1,8 +1,11 @@
 package com.shenlong.galeria.data
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
@@ -13,15 +16,27 @@ class MediaRepository(private val context: Context) {
 
     suspend fun loadAll(): List<MediaFile> = withContext(Dispatchers.IO) {
         try {
-            query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false) +
-                query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true)
+            query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false, trashed = false) +
+                query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true, trashed = false)
         } catch (e: SecurityException) {
             emptyList() // todavía sin permiso
         }
     }
 
+    /** Elementos en la papelera del sistema (solo Android 11 o superior). */
+    suspend fun loadTrashed(): List<MediaFile> = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 30) return@withContext emptyList()
+        try {
+            query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false, trashed = true) +
+                query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true, trashed = true)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun query(collection: Uri, isVideo: Boolean): List<MediaFile> {
+    private fun query(collection: Uri, isVideo: Boolean, trashed: Boolean): List<MediaFile> {
+        val withTrash = trashed && Build.VERSION.SDK_INT >= 30
         val projection = mutableListOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
@@ -36,15 +51,15 @@ class MediaRepository(private val context: Context) {
             COL_BUCKET_NAME,
         )
         if (isVideo) projection += MediaStore.Video.VideoColumns.DURATION
+        if (withTrash) projection += MediaStore.MediaColumns.DATE_EXPIRES
+
+        val args = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${MediaStore.MediaColumns.DATE_ADDED} DESC")
+            if (withTrash) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+        }
 
         val out = ArrayList<MediaFile>()
-        context.contentResolver.query(
-            collection,
-            projection.toTypedArray(),
-            null,
-            null,
-            "${MediaStore.MediaColumns.DATE_ADDED} DESC",
-        )?.use { c ->
+        context.contentResolver.query(collection, projection.toTypedArray(), args, null)?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val iName = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val iMime = c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
@@ -57,6 +72,7 @@ class MediaRepository(private val context: Context) {
             val iBucket = c.getColumnIndexOrThrow(COL_BUCKET_ID)
             val iBucketName = c.getColumnIndexOrThrow(COL_BUCKET_NAME)
             val iDur = if (isVideo) c.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DURATION) else -1
+            val iExp = if (withTrash) c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_EXPIRES) else -1
 
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
@@ -76,6 +92,8 @@ class MediaRepository(private val context: Context) {
                     bucketId = c.getLong(iBucket),
                     bucketName = c.getString(iBucketName) ?: "",
                     path = c.getString(iData),
+                    trashed = trashed,
+                    expiresMs = if (iExp >= 0) c.getLong(iExp) * 1000L else 0L,
                 )
             }
         }

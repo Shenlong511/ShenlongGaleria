@@ -18,10 +18,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,6 +62,7 @@ fun HomeScreen(
     onOpenAlbum: (String) -> Unit,
     onOpenMedia: (source: String, key: String) -> Unit,
     onSettings: () -> Unit,
+    onTrash: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
@@ -84,7 +87,7 @@ fun HomeScreen(
     }
 
     when (tab) {
-        0 -> AlbumsScreen(vm, onOpenAlbum, onSettings, bottomBar)
+        0 -> AlbumsScreen(vm, onOpenAlbum, onSettings, onTrash, bottomBar)
         1 -> MediaGridScreen(
             vm = vm,
             source = SOURCE_ALL,
@@ -111,13 +114,19 @@ private fun AlbumsScreen(
     vm: GalleryViewModel,
     onOpenAlbum: (String) -> Unit,
     onSettings: () -> Unit,
+    onTrash: () -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = { BrandTitle() },
                 actions = {
+                    if (vm.trashSupported) {
+                        IconButton(onClick = onTrash) {
+                            Icon(Icons.Filled.Delete, stringResource(R.string.trash_title))
+                        }
+                    }
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Filled.Settings, stringResource(R.string.settings))
                     }
